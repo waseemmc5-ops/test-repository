@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Modpack Compatibility Checker (Offline + Modrinth)</title>
+  <title>Modpack Compatibility Checker (Latest + All Versions)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -208,9 +208,9 @@
   <div class="wrap">
     <div class="card">
       <h1>Modpack Compatibility Checker</h1>
-      <div class="muted">Lightweight single-file tool (inline CSS + ES5 JS) for Minecraft &amp; Vintage Story with offline catalog, Modrinth links, generation checks, and live search.</div>
+      <div class="muted">Single-file ES5 tool for Minecraft &amp; Vintage Story with latest + full version lookup, Modrinth links, generation checks, and scrambled-letter search.</div>
 
-      <div class="row" style="margin-top: 12px;">
+      <div class="row" style="margin-top: 12px; -webkit-align-items: center; align-items: center;">
         <div>
           <label for="gameSelect">Game:</label>
           <select id="gameSelect">
@@ -221,14 +221,11 @@
 
         <div id="mcControls">
           <label for="mcVersion">MC Version:</label>
-          <select id="mcVersion">
-            <option value="1.21.4">1.21.4</option>
-            <option value="1.21.1" selected="selected">1.21.1</option>
-            <option value="1.20.1">1.20.1</option>
-          </select>
+          <select id="mcVersion"></select>
 
           <label for="mcLoader" style="margin-left: 6px;">Loader:</label>
           <select id="mcLoader">
+            <option value="ALL">All Loaders</option>
             <option value="fabric" selected="selected">Fabric</option>
             <option value="forge">Forge</option>
             <option value="neoforge">NeoForge</option>
@@ -238,11 +235,10 @@
 
         <div id="vsControls" style="display: none;">
           <label for="vsVersion">VS Version:</label>
-          <select id="vsVersion">
-            <option value="1.20.0" selected="selected">1.20.0</option>
-            <option value="1.19.8">1.19.8</option>
-          </select>
+          <select id="vsVersion"></select>
         </div>
+
+        <button type="button" id="syncGameVersionsBtn">Sync Latest Versions</button>
       </div>
 
       <div class="row" style="margin-top: 10px; -webkit-align-items: center; align-items: center;">
@@ -266,7 +262,7 @@
         <h2>1. Mod Search &amp; Similar Spellings</h2>
 
         <div class="row">
-          <input type="text" id="searchInput" placeholder="Search mods (e.g. minihud, mniihud, soduim)..." style="-webkit-flex: 1 1 180px; flex: 1 1 180px;" />
+          <input type="text" id="searchInput" placeholder="Search mods (e.g. sodium, soduim, mniihud)..." style="-webkit-flex: 1 1 180px; flex: 1 1 180px;" />
           <button type="button" id="searchBtn" class="primary">Search</button>
           <button type="button" id="clearSearchBtn">Clear</button>
         </div>
@@ -282,7 +278,7 @@
           </label>
           <label>
             <input type="checkbox" id="filterTargetToggle" />
-            Match Current Version/Loader
+            Match Selected Version/Loader
           </label>
         </div>
 
@@ -300,8 +296,8 @@
         <div class="row">
           <input type="text" id="customId" placeholder="ID/Slug (e.g. my-mod)" style="width: 120px;" />
           <input type="text" id="customName" placeholder="Mod Name" style="width: 130px;" />
-          <input type="text" id="customVer" placeholder="Versions (1.21.1,1.20.1)" style="width: 145px;" />
-          <input type="text" id="customLoaders" placeholder="Loaders (fabric,forge)" style="width: 130px;" />
+          <input type="text" id="customVer" placeholder="Versions or ALL (e.g. ALL or 26.4.1,1.21.1)" style="width: 185px;" />
+          <input type="text" id="customLoaders" placeholder="Loaders or ALL (fabric,forge)" style="width: 145px;" />
           <input type="text" id="customGen" placeholder="Generation (opt)" style="width: 115px;" />
           <input type="text" id="customDeps" placeholder="Req Deps IDs (opt)" style="width: 125px;" />
           <input type="text" id="customConflicts" placeholder="Conflicts IDs (opt)" style="width: 125px;" />
@@ -315,6 +311,7 @@
         <div id="summaryBar" class="status-bar" style="margin-top: 0; margin-bottom: 8px;">0 mods in pack</div>
 
         <div class="row" style="margin-bottom: 8px;">
+          <button type="button" id="refreshAllVersionsBtn">Refresh All Mod Versions</button>
           <button type="button" id="copyListBtn">Copy Text List</button>
           <button type="button" id="exportJsonBtn">Export JSON</button>
           <button type="button" id="clearAllBtn" class="danger">Clear All Mods</button>
@@ -332,62 +329,98 @@
 
   <script>
     (function () {
+      var MC_VERSIONS = [
+        "ALL",
+        "26.4.1",
+        "26.4",
+        "1.21.4",
+        "1.21.3",
+        "1.21.2",
+        "1.21.1",
+        "1.21",
+        "1.20.6",
+        "1.20.4",
+        "1.20.2",
+        "1.20.1"
+      ];
+
+      var VS_VERSIONS = [
+        "ALL",
+        "1.22.8",
+        "1.22.7",
+        "1.22.0",
+        "1.21.7",
+        "1.21.0",
+        "1.20.12",
+        "1.20.0",
+        "1.19.8"
+      ];
+
       var LOCAL_MODS = [
         {
           id: "fabric-api",
+          projectId: "P7dR8mSH",
           name: "Fabric API",
           game: "minecraft",
-          versions: ["1.21.4", "1.21.1", "1.20.1"],
+          versions: ["ALL"],
           loaders: ["fabric", "quilt"],
           generation: "api-v1",
           deps: [],
           requiresGen: {},
-          conflictsWith: []
+          conflictsWith: [],
+          allVersionsLoaded: false
         },
         {
           id: "sodium",
+          projectId: "AANobbMI",
           name: "Sodium",
           game: "minecraft",
-          versions: ["1.21.4", "1.21.1", "1.20.1"],
+          versions: ["ALL"],
           loaders: ["fabric", "quilt"],
           generation: "sodium-0.6",
           deps: ["fabric-api"],
           requiresGen: {},
-          conflictsWith: ["optifine-stub"]
+          conflictsWith: ["optifine-stub"],
+          allVersionsLoaded: false
         },
         {
           id: "iris",
+          projectId: "YL57Ub9U",
           name: "Iris Shaders",
           game: "minecraft",
-          versions: ["1.21.4", "1.21.1", "1.20.1"],
+          versions: ["ALL"],
           loaders: ["fabric", "quilt"],
           generation: "iris-1.8",
           deps: ["fabric-api", "sodium"],
           requiresGen: { sodium: "sodium-0.6" },
-          conflictsWith: ["optifine-stub"]
+          conflictsWith: ["optifine-stub"],
+          allVersionsLoaded: false
         },
         {
           id: "optifine-stub",
           name: "OptiFine (Legacy Conflict Test)",
           game: "minecraft",
-          versions: ["1.21.1", "1.20.1"],
+          versions: ["ALL"],
           loaders: ["forge", "fabric"],
           generation: "optifine",
           deps: [],
           requiresGen: {},
           conflictsWith: ["sodium", "iris"],
-          url: ""
+          url: "",
+          allVersionsLoaded: true
         },
         {
           id: "malilib",
+          projectId: "Gc89u6JD",
           name: "MaLiLib",
           game: "minecraft",
-          versions: ["1.21.1", "1.20.1"],
+          versions: ["ALL"],
           loaders: ["fabric"],
           generation: "malilib-modern",
           deps: ["fabric-api"],
           requiresGen: {},
-          conflictsWith: ["malilib-legacy"]
+          conflictsWith: ["malilib-legacy"],
+          allVersionsLoaded: false
         },
         {
           id: "malilib-legacy",
@@ -399,87 +432,97 @@
           deps: ["fabric-api"],
           requiresGen: {},
           conflictsWith: ["malilib"],
-          url: "https://modrinth.com/mod/malilib"
+          url: "https://modrinth.com/mod/malilib",
+          allVersionsLoaded: true
         },
         {
           id: "minihud",
+          projectId: "UMXyNlHl",
           name: "MiniHUD",
           game: "minecraft",
-          versions: ["1.21.1", "1.20.1"],
+          versions: ["ALL"],
           loaders: ["fabric"],
           generation: "masa-modern",
           deps: ["fabric-api", "malilib"],
           requiresGen: { malilib: "malilib-modern" },
-          conflictsWith: []
+          conflictsWith: [],
+          allVersionsLoaded: false
         },
         {
           id: "litematica",
+          projectId: "bEpr0Arc",
           name: "Litematica",
           game: "minecraft",
-          versions: ["1.21.1", "1.20.1"],
+          versions: ["ALL"],
           loaders: ["fabric"],
           generation: "masa-modern",
           deps: ["fabric-api", "malilib"],
           requiresGen: { malilib: "malilib-modern" },
-          conflictsWith: []
+          conflictsWith: [],
+          allVersionsLoaded: false
         },
         {
           id: "jei",
+          projectId: "u6dRKJwZ",
           name: "Just Enough Items (JEI)",
           game: "minecraft",
-          versions: ["1.21.4", "1.21.1", "1.20.1"],
+          versions: ["ALL"],
           loaders: ["fabric", "forge", "neoforge"],
           generation: "jei-modern",
           deps: [],
           requiresGen: {},
-          conflictsWith: []
+          conflictsWith: [],
+          allVersionsLoaded: false
         },
         {
           id: "carryon-vs",
           name: "Carry On",
           game: "vintagestory",
-          versions: ["1.20.0", "1.19.8"],
+          versions: ["ALL"],
           loaders: ["vintagestory"],
-          generation: "vs-1.20",
+          generation: "vs-1.22",
           deps: [],
           requiresGen: {},
-          conflictsWith: []
+          conflictsWith: [],
+          allVersionsLoaded: true
         },
         {
           id: "prospect-together",
           name: "ProspectTogether",
           game: "vintagestory",
-          versions: ["1.20.0", "1.19.8"],
+          versions: ["ALL"],
           loaders: ["vintagestory"],
-          generation: "vs-1.20",
+          generation: "vs-1.22",
           deps: [],
           requiresGen: {},
-          conflictsWith: []
+          conflictsWith: [],
+          allVersionsLoaded: true
         },
         {
           id: "smithing-plus",
           name: "Smithing Plus",
           game: "vintagestory",
-          versions: ["1.20.0"],
+          versions: ["ALL"],
           loaders: ["vintagestory"],
-          generation: "vs-1.20",
+          generation: "vs-1.22",
           deps: [],
           requiresGen: {},
-          conflictsWith: []
+          conflictsWith: [],
+          allVersionsLoaded: true
         }
       ];
 
       var BASE_PACKS = [
         {
-          id: "fab-opt",
-          name: "Fabulously Optimized (Sample Base)",
+          id: "fab-opt-latest",
+          name: "Fabulously Optimized (Latest / All Versions)",
           game: "minecraft",
-          version: "1.21.1",
+          version: "26.4.1",
           loader: "fabric",
           mods: ["fabric-api", "sodium", "iris"]
         },
         {
-          id: "hud-tools",
+          id: "hud-tools-latest",
           name: "Technical HUD & Building Base",
           game: "minecraft",
           version: "1.21.1",
@@ -487,10 +530,10 @@
           mods: ["fabric-api", "malilib", "minihud", "litematica"]
         },
         {
-          id: "vs-homestead",
-          name: "Homestead & Smithing Base",
+          id: "vs-homestead-latest",
+          name: "Homestead & Smithing Base (1.22.8)",
           game: "vintagestory",
-          version: "1.20.0",
+          version: "1.22.8",
           loader: "vintagestory",
           mods: ["carryon-vs", "prospect-together"]
         }
@@ -498,18 +541,18 @@
 
       var EXTRA_PACKS = [
         {
-          id: "mc-1201-jei",
-          name: "1.20.1 Fabric + JEI Starter",
+          id: "mc-all-jei",
+          name: "All Versions Fabric + JEI Starter",
           game: "minecraft",
-          version: "1.20.1",
+          version: "ALL",
           loader: "fabric",
           mods: ["fabric-api", "jei"]
         },
         {
-          id: "vs-1198-explore",
-          name: "1.19.8 Exploration Base",
+          id: "vs-all-explore",
+          name: "All Versions Exploration Base",
           game: "vintagestory",
-          version: "1.19.8",
+          version: "ALL",
           loader: "vintagestory",
           mods: ["carryon-vs", "prospect-together"]
         }
@@ -517,16 +560,17 @@
 
       var state = {
         game: "minecraft",
-        mcVersion: "1.21.1",
+        mcVersion: "26.4.1",
         mcLoader: "fabric",
-        vsVersion: "1.20.0",
+        vsVersion: "1.22.8",
         basePackId: null,
         packMods: [],
         onlineResults: [],
         localResults: [],
         similarResults: [],
         debounceTimer: null,
-        extraScanned: false
+        extraScanned: false,
+        versionCache: {}
       };
 
       function $(id) {
@@ -694,6 +738,42 @@
         return baseScore > scrambledScore ? baseScore : scrambledScore;
       }
 
+      function populateVersionSelect(selectEl, list, preferredValue) {
+        var i, opt;
+        selectEl.innerHTML = "";
+        for (i = 0; i < list.length; i++) {
+          opt = document.createElement("option");
+          opt.value = list[i];
+          opt.textContent = list[i] === "ALL" ? "ALL (Any Version)" : list[i];
+          selectEl.appendChild(opt);
+        }
+        if (preferredValue && list.indexOf(preferredValue) !== -1) {
+          selectEl.value = preferredValue;
+        } else if (list.length > 1) {
+          selectEl.value = list[1];
+        } else if (list.length > 0) {
+          selectEl.value = list[0];
+        }
+      }
+
+      function syncGameControls() {
+        $("gameSelect").value = state.game;
+        populateVersionSelect($("mcVersion"), MC_VERSIONS, state.mcVersion);
+        state.mcVersion = $("mcVersion").value;
+        $("mcLoader").value = state.mcLoader;
+
+        populateVersionSelect($("vsVersion"), VS_VERSIONS, state.vsVersion);
+        state.vsVersion = $("vsVersion").value;
+
+        if (state.game === "minecraft") {
+          $("mcControls").style.display = "inline";
+          $("vsControls").style.display = "none";
+        } else {
+          $("mcControls").style.display = "none";
+          $("vsControls").style.display = "inline";
+        }
+      }
+
       function findLocalModById(id) {
         for (var i = 0; i < LOCAL_MODS.length; i++) {
           if (LOCAL_MODS[i].id === id) {
@@ -715,19 +795,28 @@
       }
 
       function ensureInLocalCatalog(mod) {
-        if (!findLocalModById(mod.id)) {
+        var existing = findLocalModById(mod.id);
+        if (!existing) {
           LOCAL_MODS.push({
             id: mod.id,
+            projectId: mod.projectId || "",
             name: mod.name,
             game: mod.game || "minecraft",
-            versions: mod.versions ? mod.versions.slice() : [],
+            versions: mod.versions && mod.versions.length ? mod.versions.slice() : ["ALL"],
             loaders: mod.loaders ? mod.loaders.slice() : [],
             generation: mod.generation || "",
             deps: mod.deps ? mod.deps.slice() : [],
             requiresGen: copyObject(mod.requiresGen),
             conflictsWith: mod.conflictsWith ? mod.conflictsWith.slice() : [],
-            url: typeof mod.url === "string" ? mod.url : undefined
+            url: typeof mod.url === "string" ? mod.url : undefined,
+            allVersionsLoaded: !!mod.allVersionsLoaded
           });
+        } else if (mod.allVersionsLoaded && mod.versions && mod.versions.length) {
+          existing.versions = mod.versions.slice();
+          if (mod.loaders && mod.loaders.length) {
+            existing.loaders = mod.loaders.slice();
+          }
+          existing.allVersionsLoaded = true;
         }
       }
 
@@ -744,23 +833,34 @@
         ensureInLocalCatalog(mod);
         var idx = findPackModIndex(mod.id);
         if (idx === -1) {
-          state.packMods.push({
+          var newEntry = {
             id: mod.id,
+            projectId: mod.projectId || "",
             name: mod.name,
             game: mod.game || state.game,
-            versions: mod.versions ? mod.versions.slice() : [],
+            versions: mod.versions && mod.versions.length ? mod.versions.slice() : ["ALL"],
             loaders: mod.loaders ? mod.loaders.slice() : [],
             generation: mod.generation || "",
             deps: mod.deps ? mod.deps.slice() : [],
             requiresGen: copyObject(mod.requiresGen),
             conflictsWith: mod.conflictsWith ? mod.conflictsWith.slice() : [],
             url: typeof mod.url === "string" ? mod.url : undefined,
+            allVersionsLoaded: !!mod.allVersionsLoaded,
             isBase: !!isBase
-          });
+          };
+          state.packMods.push(newEntry);
+          idx = state.packMods.length - 1;
         } else if (isBase) {
           state.packMods[idx].isBase = true;
         }
+
         renderPack();
+
+        if (state.packMods[idx].game === "minecraft" && !state.packMods[idx].allVersionsLoaded) {
+          fetchAllModVersions(state.packMods[idx], function () {
+            renderPack();
+          });
+        }
       }
 
       function removeModFromPack(id) {
@@ -772,6 +872,162 @@
         }
         state.packMods = next;
         renderPack();
+      }
+
+      function xhrGet(url, callback) {
+        var req;
+        if (window.XMLHttpRequest) {
+          req = new XMLHttpRequest();
+        } else if (window.ActiveXObject) {
+          try {
+            req = new ActiveXObject("Msxml2.XMLHTTP");
+          } catch (e1) {
+            req = new ActiveXObject("Microsoft.XMLHTTP");
+          }
+        }
+        if (!req) {
+          callback("XMLHttpRequest unavailable", null, 0);
+          return;
+        }
+
+        $("diagLine").textContent = "Last request: GET " + url;
+        req.open("GET", url, true);
+        req.timeout = 8000;
+
+        req.onreadystatechange = function () {
+          if (req.readyState === 4) {
+            if (req.status >= 200 && req.status < 300) {
+              try {
+                var parsed = JSON.parse(req.responseText);
+                callback(null, parsed, req.status);
+              } catch (parseErr) {
+                callback("Invalid JSON response", null, req.status);
+              }
+            } else {
+              callback(req.statusText || "Network error", null, req.status);
+            }
+          }
+        };
+
+        req.ontimeout = function () {
+          callback("Request timed out", null, 0);
+        };
+
+        req.onerror = function () {
+          callback("Blocked or unreachable (network/CORS/environment)", null, req.status || 0);
+        };
+
+        try {
+          req.send(null);
+        } catch (sendErr) {
+          callback("Send failed: " + sendErr.message, null, 0);
+        }
+      }
+
+      function fetchAllModVersions(modObj, doneCallback) {
+        var lookupId = modObj.projectId || modObj.id;
+        if (!lookupId || modObj.game !== "minecraft") {
+          if (doneCallback) doneCallback();
+          return;
+        }
+
+        if (state.versionCache[lookupId]) {
+          modObj.versions = state.versionCache[lookupId].versions.slice();
+          if (state.versionCache[lookupId].loaders.length) {
+            modObj.loaders = state.versionCache[lookupId].loaders.slice();
+          }
+          modObj.allVersionsLoaded = true;
+          ensureInLocalCatalog(modObj);
+          if (doneCallback) doneCallback();
+          return;
+        }
+
+        var url = "https://api.modrinth.com/v2/project/" + encodeURIComponent(lookupId) + "/version";
+        xhrGet(url, function (err, versionsList) {
+          if (!err && versionsList && versionsList.length) {
+            var verSet = {};
+            var loaderSet = {};
+            var allVers = [];
+            var allLoaders = [];
+            var i, j, gv, ld;
+
+            for (i = 0; i < versionsList.length; i++) {
+              var vItem = versionsList[i];
+              if (vItem.game_versions) {
+                for (j = 0; j < vItem.game_versions.length; j++) {
+                  gv = vItem.game_versions[j];
+                  if (!verSet[gv]) {
+                    verSet[gv] = true;
+                    allVers.push(gv);
+                  }
+                }
+              }
+              if (vItem.loaders) {
+                for (j = 0; j < vItem.loaders.length; j++) {
+                  ld = vItem.loaders[j];
+                  if (!loaderSet[ld]) {
+                    loaderSet[ld] = true;
+                    allLoaders.push(ld);
+                  }
+                }
+              }
+            }
+
+            if (allVers.length > 0) {
+              state.versionCache[lookupId] = {
+                versions: allVers,
+                loaders: allLoaders
+              };
+              modObj.versions = allVers.slice();
+              if (allLoaders.length > 0) {
+                modObj.loaders = allLoaders.slice();
+              }
+              modObj.allVersionsLoaded = true;
+              ensureInLocalCatalog(modObj);
+            }
+          }
+          if (doneCallback) doneCallback();
+        });
+      }
+
+      function syncLatestGameVersions() {
+        $("packStatus").textContent = "Syncing latest game versions from Modrinth...";
+        xhrGet("https://api.modrinth.com/v2/tag/game_version", function (err, list) {
+          if (err || !list || !list.length) {
+            $("packStatus").textContent = "Could not sync latest game versions (" + (err || "no data") + "). Using built-in latest & all-version list.";
+            return;
+          }
+
+          var merged = ["ALL"];
+          var seen = { "ALL": true };
+          var i, vStr;
+          for (i = 0; i < list.length; i++) {
+            var entry = list[i];
+            if (entry && entry.version_type === "release" && entry.version) {
+              vStr = String(entry.version);
+              if (!seen[vStr]) {
+                seen[vStr] = true;
+                merged.push(vStr);
+              }
+            }
+          }
+
+          for (i = 0; i < MC_VERSIONS.length; i++) {
+            vStr = MC_VERSIONS[i];
+            if (!seen[vStr]) {
+              seen[vStr] = true;
+              merged.push(vStr);
+            }
+          }
+
+          MC_VERSIONS = merged;
+          if (state.game === "minecraft") {
+            populateVersionSelect($("mcVersion"), MC_VERSIONS, state.mcVersion);
+            state.mcVersion = $("mcVersion").value;
+          }
+          renderPack();
+          $("packStatus").textContent = "Synced " + (MC_VERSIONS.length - 1) + " Minecraft release versions (plus ALL).";
+        });
       }
 
       function renderBasePackUI() {
@@ -938,62 +1194,12 @@
         });
       }
 
-      function xhrGet(url, callback) {
-        var req;
-        if (window.XMLHttpRequest) {
-          req = new XMLHttpRequest();
-        } else if (window.ActiveXObject) {
-          try {
-            req = new ActiveXObject("Msxml2.XMLHTTP");
-          } catch (e1) {
-            req = new ActiveXObject("Microsoft.XMLHTTP");
-          }
-        }
-        if (!req) {
-          callback("XMLHttpRequest unavailable", null, 0);
-          return;
-        }
-
-        $("diagLine").textContent = "Last request: GET " + url;
-        req.open("GET", url, true);
-        req.timeout = 8000;
-
-        req.onreadystatechange = function () {
-          if (req.readyState === 4) {
-            if (req.status >= 200 && req.status < 300) {
-              try {
-                var parsed = JSON.parse(req.responseText);
-                callback(null, parsed, req.status);
-              } catch (parseErr) {
-                callback("Invalid JSON response", null, req.status);
-              }
-            } else {
-              callback(req.statusText || "Network error", null, req.status);
-            }
-          }
-        };
-
-        req.ontimeout = function () {
-          callback("Request timed out", null, 0);
-        };
-
-        req.onerror = function () {
-          callback("Blocked or unreachable (network/CORS/environment)", null, req.status || 0);
-        };
-
-        try {
-          req.send(null);
-        } catch (sendErr) {
-          callback("Send failed: " + sendErr.message, null, 0);
-        }
-      }
-
       function matchesTargetFilter(mod) {
         if (!$("filterTargetToggle").checked) return true;
         var ver = getTargetVersion();
         var loader = getTargetLoader();
-        var verOk = !mod.versions || mod.versions.length === 0 || mod.versions.indexOf(ver) !== -1;
-        var loaderOk = !mod.loaders || mod.loaders.length === 0 || mod.loaders.indexOf(loader) !== -1;
+        var verOk = ver === "ALL" || !mod.versions || mod.versions.length === 0 || mod.versions.indexOf("ALL") !== -1 || mod.versions.indexOf(ver) !== -1;
+        var loaderOk = loader === "ALL" || !mod.loaders || mod.loaders.length === 0 || mod.loaders.indexOf("ALL") !== -1 || mod.loaders.indexOf(loader) !== -1;
         return verOk && loaderOk;
       }
 
@@ -1045,6 +1251,7 @@
             seenIds[item.mod.id] = true;
             simList.push({
               id: item.mod.id,
+              projectId: item.mod.projectId || "",
               name: item.mod.name,
               game: item.mod.game,
               versions: item.mod.versions,
@@ -1054,6 +1261,7 @@
               requiresGen: copyObject(item.mod.requiresGen),
               conflictsWith: item.mod.conflictsWith ? item.mod.conflictsWith.slice() : [],
               url: item.mod.url,
+              allVersionsLoaded: !!item.mod.allVersionsLoaded,
               pct: Math.round(item.score * 100)
             });
           }
@@ -1084,8 +1292,12 @@
         var facets = [];
         facets.push(["project_type:mod"]);
         if ($("filterTargetToggle").checked) {
-          facets.push(["versions:" + state.mcVersion]);
-          facets.push(["categories:" + state.mcLoader]);
+          if (state.mcVersion && state.mcVersion !== "ALL") {
+            facets.push(["versions:" + state.mcVersion]);
+          }
+          if (state.mcLoader && state.mcLoader !== "ALL") {
+            facets.push(["categories:" + state.mcLoader]);
+          }
         }
 
         var url = "https://api.modrinth.com/v2/search?query=" + encodeURIComponent(q || "fabric") + "&facets=" + encodeURIComponent(JSON.stringify(facets)) + "&limit=12";
@@ -1104,15 +1316,17 @@
             var slug = hit.slug || hit.project_id;
             var modObj = {
               id: slug,
+              projectId: hit.project_id || "",
               name: hit.title || slug || "Unknown Mod",
               game: "minecraft",
-              versions: hit.versions || [],
+              versions: hit.versions || ["ALL"],
               loaders: hit.categories || [],
               generation: "",
               deps: [],
               requiresGen: {},
               conflictsWith: [],
-              url: "https://modrinth.com/mod/" + encodeURIComponent(slug)
+              url: "https://modrinth.com/mod/" + encodeURIComponent(slug),
+              allVersionsLoaded: false
             };
             if (matchesTargetFilter(modObj)) {
               mapped.push(modObj);
@@ -1121,7 +1335,7 @@
 
           state.onlineResults = mapped;
           computeLocalAndSimilar(q);
-          $("searchStatus").textContent = "Modrinth returned " + mapped.length + " result(s)" + (q ? (' for "' + q + '"') : "") + ".";
+          $("searchStatus").textContent = "Modrinth returned " + mapped.length + " result(s)" + (q ? (' for "' + q + '"') : "") + ". Adding a mod loads its full version history.";
         });
       }
 
@@ -1170,8 +1384,8 @@
 
         var meta = document.createElement("div");
         meta.className = "muted";
-        var vText = (mod.versions && mod.versions.length) ? mod.versions.slice(0, 5).join(", ") : "any/unknown";
-        var lText = (mod.loaders && mod.loaders.length) ? mod.loaders.slice(0, 4).join(", ") : "any/unknown";
+        var vText = (mod.versions && mod.versions.length) ? (mod.versions.indexOf("ALL") !== -1 ? "ALL / full history on add" : mod.versions.slice(0, 6).join(", ")) : "ALL";
+        var lText = (mod.loaders && mod.loaders.length) ? mod.loaders.slice(0, 4).join(", ") : "ALL";
         meta.textContent = "ID: " + mod.id + " | Ver: " + vText + " | Loader: " + lText;
 
         box.appendChild(head);
@@ -1234,14 +1448,25 @@
         if (mod.game && mod.game !== state.game) {
           issues.push("Game mismatch (" + mod.game + " vs " + state.game + ")");
         }
-        if (mod.versions && mod.versions.length > 0 && mod.versions.indexOf(targetVer) === -1) {
-          issues.push("Version mismatch (supports " + mod.versions.slice(0, 4).join(", ") + "; target is " + targetVer + ")");
+        if (
+          targetVer !== "ALL" &&
+          mod.versions &&
+          mod.versions.length > 0 &&
+          mod.versions.indexOf("ALL") === -1 &&
+          mod.versions.indexOf(targetVer) === -1
+        ) {
+          issues.push("Version mismatch (supports " + mod.versions.slice(0, 5).join(", ") + "; target is " + targetVer + ")");
         }
-        if (mod.loaders && mod.loaders.length > 0 && mod.loaders.indexOf(targetLoader) === -1) {
+        if (
+          targetLoader !== "ALL" &&
+          mod.loaders &&
+          mod.loaders.length > 0 &&
+          mod.loaders.indexOf("ALL") === -1 &&
+          mod.loaders.indexOf(targetLoader) === -1
+        ) {
           issues.push("Loader mismatch (supports " + mod.loaders.slice(0, 4).join(", ") + "; target is " + targetLoader + ")");
         }
 
-        // Dependencies + optional generation line check
         var missingDeps = [];
         if (mod.deps && mod.deps.length > 0) {
           for (i = 0; i < mod.deps.length; i++) {
@@ -1262,7 +1487,6 @@
           }
         }
 
-        // Direct mod-to-mod conflicts currently in active pack
         if (mod.conflictsWith && mod.conflictsWith.length > 0) {
           for (i = 0; i < mod.conflictsWith.length; i++) {
             conflictId = mod.conflictsWith[i];
@@ -1349,6 +1573,14 @@
           head.appendChild(rmBtn);
           box.appendChild(head);
 
+          var verInfo = document.createElement("div");
+          verInfo.className = "muted";
+          var vDisplay = (mod.versions && mod.versions.length)
+            ? (mod.versions.indexOf("ALL") !== -1 ? "ALL versions" : mod.versions.length + " supported version(s): " + mod.versions.slice(0, 6).join(", "))
+            : "ALL versions";
+          verInfo.textContent = vDisplay;
+          box.appendChild(verInfo);
+
           for (j = 0; j < res.issues.length; j++) {
             var errDiv = document.createElement("div");
             errDiv.className = "err-line";
@@ -1381,21 +1613,6 @@
         }
 
         summaryEl.textContent = state.packMods.length + " mod(s) | Target: " + state.game + " " + getTargetVersion() + " (" + getTargetLoader() + ") | Issues: " + totalIssues;
-      }
-
-      function syncGameControls() {
-        $("gameSelect").value = state.game;
-        $("mcVersion").value = state.mcVersion;
-        $("mcLoader").value = state.mcLoader;
-        $("vsVersion").value = state.vsVersion;
-
-        if (state.game === "minecraft") {
-          $("mcControls").style.display = "inline";
-          $("vsControls").style.display = "none";
-        } else {
-          $("mcControls").style.display = "none";
-          $("vsControls").style.display = "inline";
-        }
       }
 
       function showExportText(text) {
@@ -1448,6 +1665,28 @@
           if ($("filterTargetToggle").checked) runSearchNow();
         };
 
+        $("syncGameVersionsBtn").onclick = syncLatestGameVersions;
+
+        $("refreshAllVersionsBtn").onclick = function () {
+          var pending = 0;
+          var i;
+          for (i = 0; i < state.packMods.length; i++) {
+            if (state.packMods[i].game === "minecraft") {
+              pending++;
+              state.packMods[i].allVersionsLoaded = false;
+              fetchAllModVersions(state.packMods[i], function () {
+                pending--;
+                if (pending <= 0) {
+                  renderPack();
+                }
+              });
+            }
+          }
+          if (pending === 0) {
+            renderPack();
+          }
+        };
+
         $("applyBaseBtn").onclick = applySelectedBasePack;
         $("clearBaseBtn").onclick = function () {
           clearBasePack(true);
@@ -1488,16 +1727,20 @@
           var name = rawName || id;
           if (!id) return;
 
+          var parsedVers = parseCsvList($("customVer").value, false);
+          if (parsedVers.length === 0) parsedVers = ["ALL"];
+
           addModToPack({
             id: id,
             name: name,
             game: state.game,
-            versions: parseCsvList($("customVer").value, false),
+            versions: parsedVers,
             loaders: parseCsvList($("customLoaders").value, true),
             generation: String($("customGen").value || "").trim(),
             deps: parseCsvList($("customDeps").value, true),
             requiresGen: {},
-            conflictsWith: parseCsvList($("customConflicts").value, true)
+            conflictsWith: parseCsvList($("customConflicts").value, true),
+            allVersionsLoaded: true
           }, false);
 
           $("customId").value = "";
