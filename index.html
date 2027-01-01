@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Modpack Compatibility Checker (Latest + All Versions)</title>
+  <title>Modpack Compatibility Checker (Full &amp; Latest Versions)</title>
   <style>
     * {
       box-sizing: border-box;
@@ -208,7 +208,7 @@
   <div class="wrap">
     <div class="card">
       <h1>Modpack Compatibility Checker</h1>
-      <div class="muted">Single-file ES5 tool for Minecraft &amp; Vintage Story with latest + full version lookup, Modrinth links, generation checks, and scrambled-letter search.</div>
+      <div class="muted">Single-file ES5 tool for Minecraft &amp; Vintage Story with latest + full version lookup, custom versions, Modrinth links, generation checks, and scrambled-letter search.</div>
 
       <div class="row" style="margin-top: 12px; -webkit-align-items: center; align-items: center;">
         <div>
@@ -238,7 +238,10 @@
           <select id="vsVersion"></select>
         </div>
 
+        <input type="text" id="customVerInput" placeholder="Custom ver (e.g. 27.0 or 1.23.0-rc.1)" style="width: 195px;" />
+        <button type="button" id="addVerBtn">+ Add Ver</button>
         <button type="button" id="syncGameVersionsBtn">Sync Latest Versions</button>
+        <button type="button" id="runSelfTestBtn">Run Self-Test</button>
       </div>
 
       <div class="row" style="margin-top: 10px; -webkit-align-items: center; align-items: center;">
@@ -333,6 +336,8 @@
         "ALL",
         "26.4.1",
         "26.4",
+        "26.1",
+        "26.0",
         "1.21.4",
         "1.21.3",
         "1.21.2",
@@ -346,8 +351,8 @@
 
       var VS_VERSIONS = [
         "ALL",
+        "1.23.0-rc.1",
         "1.22.8",
-        "1.22.7",
         "1.22.0",
         "1.21.7",
         "1.21.0",
@@ -480,7 +485,7 @@
           game: "vintagestory",
           versions: ["ALL"],
           loaders: ["vintagestory"],
-          generation: "vs-1.22",
+          generation: "vs-1.22+",
           deps: [],
           requiresGen: {},
           conflictsWith: [],
@@ -492,7 +497,7 @@
           game: "vintagestory",
           versions: ["ALL"],
           loaders: ["vintagestory"],
-          generation: "vs-1.22",
+          generation: "vs-1.22+",
           deps: [],
           requiresGen: {},
           conflictsWith: [],
@@ -504,7 +509,7 @@
           game: "vintagestory",
           versions: ["ALL"],
           loaders: ["vintagestory"],
-          generation: "vs-1.22",
+          generation: "vs-1.22+",
           deps: [],
           requiresGen: {},
           conflictsWith: [],
@@ -515,7 +520,7 @@
       var BASE_PACKS = [
         {
           id: "fab-opt-latest",
-          name: "Fabulously Optimized (Latest / All Versions)",
+          name: "Fabulously Optimized (26.4.1 / Latest)",
           game: "minecraft",
           version: "26.4.1",
           loader: "fabric",
@@ -525,7 +530,7 @@
           id: "hud-tools-latest",
           name: "Technical HUD & Building Base",
           game: "minecraft",
-          version: "1.21.1",
+          version: "ALL",
           loader: "fabric",
           mods: ["fabric-api", "malilib", "minihud", "litematica"]
         },
@@ -772,6 +777,31 @@
           $("mcControls").style.display = "none";
           $("vsControls").style.display = "inline";
         }
+      }
+
+      function addCustomVersionToCurrentGame(rawVer) {
+        var cleaned = String(rawVer || "").replace(/^\s+|\s+$/g, "");
+        if (!cleaned) return false;
+
+        if (state.game === "minecraft") {
+          if (MC_VERSIONS.indexOf(cleaned) === -1) {
+            MC_VERSIONS.splice(1, 0, cleaned);
+          }
+          state.mcVersion = cleaned;
+          populateVersionSelect($("mcVersion"), MC_VERSIONS, state.mcVersion);
+        } else {
+          if (VS_VERSIONS.indexOf(cleaned) === -1) {
+            VS_VERSIONS.splice(1, 0, cleaned);
+          }
+          state.vsVersion = cleaned;
+          populateVersionSelect($("vsVersion"), VS_VERSIONS, state.vsVersion);
+        }
+
+        renderPack();
+        if ($("filterTargetToggle").checked) {
+          runSearchNow();
+        }
+        return true;
       }
 
       function findLocalModById(id) {
@@ -1615,6 +1645,45 @@
         summaryEl.textContent = state.packMods.length + " mod(s) | Target: " + state.game + " " + getTargetVersion() + " (" + getTargetLoader() + ") | Issues: " + totalIssues;
       }
 
+      function runSelfTest() {
+        var passed = 0;
+        var failed = 0;
+
+        // 1. Scrambled typing check
+        var miniMod = findLocalModById("minihud");
+        var sodMod = findLocalModById("sodium");
+        if (miniMod && broadTypingScore("mniihud", miniMod) >= 0.8 && sodMod && broadTypingScore("soduim", sodMod) >= 0.8) {
+          passed++;
+        } else {
+          failed++;
+        }
+
+        // 2. Version list non-empty check
+        if (MC_VERSIONS.length > 5 && VS_VERSIONS.length > 5) {
+          passed++;
+        } else {
+          failed++;
+        }
+
+        // 3. Conflict check test using temporary pack snapshot
+        var savedPack = state.packMods.slice();
+        state.packMods = [
+          findLocalModById("fabric-api"),
+          findLocalModById("sodium"),
+          findLocalModById("optifine-stub")
+        ];
+        var conflictRes = checkModIssues(findLocalModById("optifine-stub"));
+        if (conflictRes.issues.length > 0) {
+          passed++;
+        } else {
+          failed++;
+        }
+        state.packMods = savedPack;
+        renderPack();
+
+        $("packStatus").textContent = "Self-test complete: " + passed + " passed, " + failed + " failed (scrambled typing, full version lists, and mod conflict rules).";
+      }
+
       function showExportText(text) {
         $("exportBoxWrap").style.display = "block";
         $("exportArea").value = text;
@@ -1665,7 +1734,16 @@
           if ($("filterTargetToggle").checked) runSearchNow();
         };
 
+        $("addVerBtn").onclick = function () {
+          var v = $("customVerInput").value;
+          if (addCustomVersionToCurrentGame(v)) {
+            $("customVerInput").value = "";
+            $("packStatus").textContent = "Added and selected custom version: " + getTargetVersion();
+          }
+        };
+
         $("syncGameVersionsBtn").onclick = syncLatestGameVersions;
+        $("runSelfTestBtn").onclick = runSelfTest;
 
         $("refreshAllVersionsBtn").onclick = function () {
           var pending = 0;
