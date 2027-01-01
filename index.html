@@ -1,0 +1,1354 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modpack Compatibility Checker (Offline + Modrinth)</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: Arial, Helvetica, sans-serif;
+      font-size: 14px;
+      line-height: 1.45;
+      background-color: #12151c;
+      color: #e6ecf5;
+    }
+    .wrap {
+      max-width: 1120px;
+      margin: 0 auto;
+    }
+    .card {
+      background-color: #1b202c;
+      border: 1px solid #2d364b;
+      border-radius: 6px;
+      padding: 14px;
+      margin-bottom: 14px;
+    }
+    h1 {
+      margin: 0 0 4px 0;
+      font-size: 20px;
+    }
+    h2 {
+      margin: 0 0 10px 0;
+      font-size: 16px;
+      color: #9ec5ff;
+    }
+    h3 {
+      margin: 10px 0 6px 0;
+      font-size: 14px;
+      color: #c8d6ea;
+    }
+    .muted {
+      color: #9aa8bd;
+      font-size: 12px;
+    }
+    .row {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      margin: -4px;
+    }
+    .row > * {
+      margin: 4px;
+    }
+    .col-2 {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      margin: -7px;
+    }
+    .col-2 > .panel {
+      -webkit-flex: 1 1 340px;
+      flex: 1 1 340px;
+      margin: 7px;
+    }
+    label {
+      display: inline-block;
+      margin-right: 4px;
+      color: #c8d6ea;
+    }
+    input[type="text"],
+    select,
+    textarea {
+      background-color: #11151d;
+      color: #e6ecf5;
+      border: 1px solid #39445e;
+      border-radius: 4px;
+      padding: 6px 8px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    input[type="text"]:focus,
+    select:focus,
+    textarea:focus {
+      outline: 1px solid #5b9bff;
+      border-color: #5b9bff;
+    }
+    button {
+      background-color: #2b3a55;
+      color: #ffffff;
+      border: 1px solid #475f8a;
+      border-radius: 4px;
+      padding: 6px 11px;
+      font-size: 13px;
+      cursor: pointer;
+    }
+    button:hover {
+      background-color: #36496b;
+    }
+    button.primary {
+      background-color: #2563eb;
+      border-color: #3b82f6;
+    }
+    button.primary:hover {
+      background-color: #1d4ed8;
+    }
+    button.warn {
+      background-color: #5c3b14;
+      border-color: #8f5c1e;
+    }
+    button.danger {
+      background-color: #5c1d24;
+      border-color: #8f2d38;
+    }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 4px;
+      font-size: 11px;
+      font-weight: bold;
+      border: 1px solid transparent;
+    }
+    .b-none {
+      background-color: #262d3d;
+      color: #b7c4d6;
+      border-color: #3d4861;
+    }
+    .b-base {
+      background-color: #1c3b5e;
+      color: #8cc2ff;
+      border-color: #2f5f94;
+    }
+    .b-ok {
+      background-color: #163d29;
+      color: #6ee7a8;
+      border-color: #256946;
+    }
+    .b-err {
+      background-color: #4a1920;
+      color: #fca5a5;
+      border-color: #7f2935;
+    }
+    .status-bar {
+      padding: 8px 10px;
+      border-radius: 4px;
+      background-color: #141923;
+      border: 1px solid #2b354b;
+      font-size: 12px;
+      margin-top: 8px;
+    }
+    .item-box {
+      border: 1px solid #2c364c;
+      background-color: #151a24;
+      border-radius: 4px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+    }
+    .item-head {
+      display: -webkit-flex;
+      display: flex;
+      -webkit-justify-content: space-between;
+      justify-content: space-between;
+      -webkit-align-items: center;
+      align-items: center;
+      -webkit-flex-wrap: wrap;
+      flex-wrap: wrap;
+      margin-bottom: 4px;
+    }
+    .list-scroll {
+      max-height: 360px;
+      overflow-y: auto;
+      padding-right: 2px;
+    }
+    .err-line {
+      color: #fca5a5;
+      font-size: 12px;
+      margin-top: 3px;
+    }
+    .diag {
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 11px;
+      color: #a9b8cf;
+      word-break: break-all;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Modpack Compatibility Checker</h1>
+      <div class="muted">Lightweight single-file tool (inline CSS + ES5 JS) for Minecraft &amp; Vintage Story with offline catalog + live Modrinth search.</div>
+
+      <div class="row" style="margin-top: 12px;">
+        <div>
+          <label for="gameSelect">Game:</label>
+          <select id="gameSelect">
+            <option value="minecraft">Minecraft</option>
+            <option value="vintagestory">Vintage Story</option>
+          </select>
+        </div>
+
+        <div id="mcControls">
+          <label for="mcVersion">MC Version:</label>
+          <select id="mcVersion">
+            <option value="1.21.4">1.21.4</option>
+            <option value="1.21.1" selected="selected">1.21.1</option>
+            <option value="1.20.1">1.20.1</option>
+          </select>
+
+          <label for="mcLoader" style="margin-left: 6px;">Loader:</label>
+          <select id="mcLoader">
+            <option value="fabric" selected="selected">Fabric</option>
+            <option value="forge">Forge</option>
+            <option value="neoforge">NeoForge</option>
+            <option value="quilt">Quilt</option>
+          </select>
+        </div>
+
+        <div id="vsControls" style="display: none;">
+          <label for="vsVersion">VS Version:</label>
+          <select id="vsVersion">
+            <option value="1.20.0" selected="selected">1.20.0</option>
+            <option value="1.19.8">1.19.8</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="row" style="margin-top: 10px; -webkit-align-items: center; align-items: center;">
+        <span id="baseBadge" class="badge b-none">Base Modpack: None</span>
+
+        <div>
+          <label for="basePackSelect">Base Modpack:</label>
+          <select id="basePackSelect"></select>
+        </div>
+
+        <button type="button" id="applyBaseBtn" class="primary">Load Base Pack</button>
+        <button type="button" id="clearBaseBtn" class="warn">Clear Base (Keep Added)</button>
+        <button type="button" id="scanPacksBtn">Scan for More Modpacks</button>
+      </div>
+
+      <div id="packStatus" class="status-bar">Base Modpack: None. Select a modpack above or add mods directly.</div>
+    </div>
+
+    <div class="col-2">
+      <div class="card panel">
+        <h2>1. Mod Search &amp; Similar Spellings</h2>
+
+        <div class="row">
+          <input type="text" id="searchInput" placeholder="Search mods (e.g. minihud, sodium, jei)..." style="-webkit-flex: 1 1 180px; flex: 1 1 180px;" />
+          <button type="button" id="searchBtn" class="primary">Search</button>
+          <button type="button" id="clearSearchBtn">Clear</button>
+        </div>
+
+        <div class="row" style="margin-top: 8px;">
+          <label>
+            <input type="checkbox" id="onlineToggle" checked="checked" />
+            Query Modrinth API (Minecraft)
+          </label>
+          <label>
+            <input type="checkbox" id="localFallbackToggle" checked="checked" />
+            Include Local Catalog
+          </label>
+          <label>
+            <input type="checkbox" id="filterTargetToggle" />
+            Match Current Version/Loader
+          </label>
+        </div>
+
+        <div id="searchStatus" class="status-bar">Ready. Type a mod name or click Search.</div>
+        <div id="diagLine" class="diag" style="margin-top: 4px;">Last request: none</div>
+
+        <h3>Matching Mods</h3>
+        <div id="searchResults" class="list-scroll"></div>
+
+        <h3>Similar Spelling Matches (Case-Insensitive)</h3>
+        <div class="muted" style="margin-bottom: 6px;">Helps find mods with unusual spellings, hyphens, or partial names.</div>
+        <div id="similarResults" class="list-scroll" style="max-height: 220px;"></div>
+
+        <h3>Add Custom Mod Manually</h3>
+        <div class="row">
+          <input type="text" id="customId" placeholder="ID/Slug (e.g. my-mod)" style="width: 120px;" />
+          <input type="text" id="customName" placeholder="Mod Name" style="width: 140px;" />
+          <input type="text" id="customVer" placeholder="Versions (1.21.1,1.20.1)" style="width: 150px;" />
+          <input type="text" id="customLoaders" placeholder="Loaders (fabric,forge)" style="width: 130px;" />
+          <input type="text" id="customDeps" placeholder="Req Deps IDs (opt)" style="width: 130px;" />
+          <button type="button" id="addCustomBtn">Add Custom</button>
+        </div>
+      </div>
+
+      <div class="card panel">
+        <h2>2. Active Modpack &amp; Compatibility</h2>
+
+        <div id="summaryBar" class="status-bar" style="margin-top: 0; margin-bottom: 8px;">0 mods in pack</div>
+
+        <div class="row" style="margin-bottom: 8px;">
+          <button type="button" id="copyListBtn">Copy Text List</button>
+          <button type="button" id="exportJsonBtn">Export JSON</button>
+          <button type="button" id="clearAllBtn" class="danger">Clear All Mods</button>
+        </div>
+
+        <div id="packList" class="list-scroll"></div>
+
+        <div id="exportBoxWrap" style="display: none; margin-top: 8px;">
+          <label for="exportArea">Output (Copy or Save):</label>
+          <textarea id="exportArea" rows="6" style="width: 100%; margin-top: 4px;"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    (function () {
+      var LOCAL_MODS = [
+        {
+          id: "fabric-api",
+          name: "Fabric API",
+          game: "minecraft",
+          versions: ["1.21.4", "1.21.1", "1.20.1"],
+          loaders: ["fabric", "quilt"],
+          deps: []
+        },
+        {
+          id: "sodium",
+          name: "Sodium",
+          game: "minecraft",
+          versions: ["1.21.4", "1.21.1", "1.20.1"],
+          loaders: ["fabric", "quilt"],
+          deps: ["fabric-api"]
+        },
+        {
+          id: "iris",
+          name: "Iris Shaders",
+          game: "minecraft",
+          versions: ["1.21.4", "1.21.1", "1.20.1"],
+          loaders: ["fabric", "quilt"],
+          deps: ["fabric-api", "sodium"]
+        },
+        {
+          id: "malilib",
+          name: "MaLiLib",
+          game: "minecraft",
+          versions: ["1.21.1", "1.20.1"],
+          loaders: ["fabric"],
+          deps: ["fabric-api"]
+        },
+        {
+          id: "minihud",
+          name: "MiniHUD",
+          game: "minecraft",
+          versions: ["1.21.1", "1.20.1"],
+          loaders: ["fabric"],
+          deps: ["fabric-api", "malilib"]
+        },
+        {
+          id: "litematica",
+          name: "Litematica",
+          game: "minecraft",
+          versions: ["1.21.1", "1.20.1"],
+          loaders: ["fabric"],
+          deps: ["fabric-api", "malilib"]
+        },
+        {
+          id: "jei",
+          name: "Just Enough Items (JEI)",
+          game: "minecraft",
+          versions: ["1.21.4", "1.21.1", "1.20.1"],
+          loaders: ["fabric", "forge", "neoforge"],
+          deps: []
+        },
+        {
+          id: "carry-on",
+          name: "Carry On",
+          game: "vintage-story-placeholder",
+          versions: [],
+          loaders: [],
+          deps: []
+        },
+        {
+          id: "carryon-vs",
+          name: "Carry On",
+          game: "vintagestory",
+          versions: ["1.20.0", "1.19.8"],
+          loaders: ["vintagestory"],
+          deps: []
+        },
+        {
+          id: "prospect-together",
+          name: "ProspectTogether",
+          game: "vintagestory",
+          versions: ["1.20.0", "1.19.8"],
+          loaders: ["vintagestory"],
+          deps: []
+        },
+        {
+          id: "smithing-plus",
+          name: "Smithing Plus",
+          game: "vintagestory",
+          versions: ["1.20.0"],
+          loaders: ["vintagestory"],
+          deps: []
+        }
+      ];
+
+      // Remove placeholder entry cleanly
+      var cleanLocalMods = [];
+      for (var i = 0; i < LOCAL_MODS.length; i++) {
+        if (LOCAL_MODS[i].game === "minecraft" || LOCAL_MODS[i].game === "vintagestory") {
+          cleanLocalMods.push(LOCAL_MODS[i]);
+        }
+      }
+      LOCAL_MODS = cleanLocalMods;
+
+      var BASE_PACKS = [
+        {
+          id: "fab-opt",
+          name: "Fabulously Optimized (Sample Base)",
+          game: "minecraft",
+          version: "1.21.1",
+          loader: "fabric",
+          mods: ["fabric-api", "sodium", "iris"]
+        },
+        {
+          id: "hud-tools",
+          name: "Technical HUD & Building Base",
+          game: "minecraft",
+          version: "1.21.1",
+          loader: "fabric",
+          mods: ["fabric-api", "malilib", "minihud", "litematica"]
+        },
+        {
+          id: "vs-homestead",
+          name: "Homestead & Smithing Base",
+          game: "vintagestory",
+          version: "1.20.0",
+          loader: "vintagestory",
+          mods: ["carryon-vs", "prospect-together"]
+        }
+      ];
+
+      var EXTRA_PACKS = [
+        {
+          id: "mc-1201-jei",
+          name: "1.20.1 Fabric + JEI Starter",
+          game: "minecraft",
+          version: "1.20.1",
+          loader: "fabric",
+          mods: ["fabric-api", "jei"]
+        },
+        {
+          id: "vs-1198-explore",
+          name: "1.19.8 Exploration Base",
+          game: "vintagestory",
+          version: "1.19.8",
+          loader: "vintagestory",
+          mods: ["carryon-vs", "prospect-together"]
+        }
+      ];
+
+      var state = {
+        game: "minecraft",
+        mcVersion: "1.21.1",
+        mcLoader: "fabric",
+        vsVersion: "1.20.0",
+        basePackId: null,
+        packMods: [], // { id, name, game, versions, loaders, deps, isBase }
+        onlineResults: [],
+        localResults: [],
+        similarResults: [],
+        debounceTimer: null,
+        extraScanned: false
+      };
+
+      function $(id) {
+        return document.getElementById(id);
+      }
+
+      function getTargetVersion() {
+        return state.game === "minecraft" ? state.mcVersion : state.vsVersion;
+      }
+
+      function getTargetLoader() {
+        return state.game === "minecraft" ? state.mcLoader : "vintagestory";
+      }
+
+      function norm(str) {
+        return String(str || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+      }
+
+      function tokens(str) {
+        var parts = String(str || "").toLowerCase().split(/[^a-z0-9]+/);
+        var out = [];
+        for (var i = 0; i < parts.length; i++) {
+          if (parts[i].length > 0) {
+            out.push(parts[i]);
+          }
+        }
+        return out;
+      }
+
+      function levenshtein(a, b) {
+        a = String(a || "").toLowerCase();
+        b = String(b || "").toLowerCase();
+        var m = a.length;
+        var n = b.length;
+        if (m === 0) return n;
+        if (n === 0) return m;
+
+        var prev = [];
+        var curr = [];
+        var i, j, cost;
+
+        for (j = 0; j <= n; j++) {
+          prev[j] = j;
+        }
+        for (i = 1; i <= m; i++) {
+          curr[0] = i;
+          for (j = 1; j <= n; j++) {
+            cost = a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1;
+            var del = prev[j] + 1;
+            var ins = curr[j - 1] + 1;
+            var sub = prev[j - 1] + cost;
+            var minVal = del < ins ? del : ins;
+            if (sub < minVal) minVal = sub;
+            curr[j] = minVal;
+          }
+          for (j = 0; j <= n; j++) {
+            prev[j] = curr[j];
+          }
+        }
+        return prev[n];
+      }
+
+      function similarityScore(query, mod) {
+        var q = String(query || "").trim().toLowerCase();
+        if (!q) return 0;
+
+        var nq = norm(q);
+        var nameLower = String(mod.name || "").toLowerCase();
+        var idLower = String(mod.id || "").toLowerCase();
+        var nName = norm(mod.name);
+        var nId = norm(mod.id);
+
+        if (nameLower.indexOf(q) !== -1 || idLower.indexOf(q) !== -1 || (nq && (nName.indexOf(nq) !== -1 || nId.indexOf(nq) !== -1))) {
+          return 0.88;
+        }
+
+        var qToks = tokens(q);
+        var mToks = tokens(mod.name + " " + mod.id);
+        var tokHits = 0;
+        var i, j;
+        for (i = 0; i < qToks.length; i++) {
+          for (j = 0; j < mToks.length; j++) {
+            if (mToks[j].indexOf(qToks[i]) === 0 || qToks[i].indexOf(mToks[j]) === 0) {
+              tokHits++;
+              break;
+            }
+          }
+        }
+        var tokRatio = qToks.length > 0 ? tokHits / qToks.length : 0;
+
+        var dName = levenshtein(nq, nName);
+        var maxLenName = Math.max(nq.length, nName.length, 1);
+        var simName = 1 - (dName / maxLenName);
+
+        var dId = levenshtein(nq, nId);
+        var maxLenId = Math.max(nq.length, nId.length, 1);
+        var simId = 1 - (dId / maxLenId);
+
+        var best = simName > simId ? simName : simId;
+        if (tokRatio > best) {
+          best = tokRatio * 0.85;
+        }
+        return best;
+      }
+
+      function findLocalModById(id) {
+        for (var i = 0; i < LOCAL_MODS.length; i++) {
+          if (LOCAL_MODS[i].id === id) {
+            return LOCAL_MODS[i];
+          }
+        }
+        return null;
+      }
+
+      function ensureInLocalCatalog(mod) {
+        if (!findLocalModById(mod.id)) {
+          LOCAL_MODS.push({
+            id: mod.id,
+            name: mod.name,
+            game: mod.game || "minecraft",
+            versions: mod.versions ? mod.versions.slice() : [],
+            loaders: mod.loaders ? mod.loaders.slice() : [],
+            deps: mod.deps ? mod.deps.slice() : []
+          });
+        }
+      }
+
+      function findPackModIndex(id) {
+        for (var i = 0; i < state.packMods.length; i++) {
+          if (state.packMods[i].id === id) {
+            return i;
+          }
+        }
+        return -1;
+      }
+
+      function addModToPack(mod, isBase) {
+        ensureInLocalCatalog(mod);
+        var idx = findPackModIndex(mod.id);
+        if (idx === -1) {
+          state.packMods.push({
+            id: mod.id,
+            name: mod.name,
+            game: mod.game || state.game,
+            versions: mod.versions ? mod.versions.slice() : [],
+            loaders: mod.loaders ? mod.loaders.slice() : [],
+            deps: mod.deps ? mod.deps.slice() : [],
+            isBase: !!isBase
+          });
+        } else if (isBase) {
+          state.packMods[idx].isBase = true;
+        }
+        renderPack();
+      }
+
+      function removeModFromPack(id) {
+        var next = [];
+        for (var i = 0; i < state.packMods.length; i++) {
+          if (state.packMods[i].id !== id) {
+            next.push(state.packMods[i]);
+          }
+        }
+        state.packMods = next;
+        renderPack();
+      }
+
+      function renderBasePackUI() {
+        var select = $("basePackSelect");
+        var badge = $("baseBadge");
+        var status = $("packStatus");
+        var currentVal = select.value;
+
+        select.innerHTML = "";
+        var optNone = document.createElement("option");
+        optNone.value = "";
+        optNone.textContent = "-- None (Custom / Unset) --";
+        select.appendChild(optNone);
+
+        var activePack = null;
+        var countForGame = 0;
+        for (var i = 0; i < BASE_PACKS.length; i++) {
+          var p = BASE_PACKS[i];
+          if (p.game === state.game) {
+            countForGame++;
+            var opt = document.createElement("option");
+            opt.value = p.id;
+            opt.textContent = p.name + " (" + p.version + ", " + p.loader + ")";
+            select.appendChild(opt);
+            if (state.basePackId === p.id) {
+              activePack = p;
+            }
+          }
+        }
+
+        if (activePack) {
+          select.value = activePack.id;
+          badge.className = "badge b-base";
+          badge.textContent = "Base Modpack: " + activePack.name;
+          status.textContent = "Active base: " + activePack.name + " (" + activePack.mods.length + " base mods). Extra mods you add stay preserved.";
+        } else {
+          state.basePackId = null;
+          select.value = currentVal === "" ? "" : "";
+          badge.className = "badge b-none";
+          badge.textContent = "Base Modpack: None";
+          status.textContent = "Base Modpack: None (" + countForGame + " known base pack(s) for " + state.game + ").";
+        }
+      }
+
+      function applySelectedBasePack() {
+        var packId = $("basePackSelect").value;
+        if (!packId) {
+          clearBasePack(false);
+          return;
+        }
+        var pack = null;
+        for (var i = 0; i < BASE_PACKS.length; i++) {
+          if (BASE_PACKS[i].id === packId) {
+            pack = BASE_PACKS[i];
+            break;
+          }
+        }
+        if (!pack) return;
+
+        // Remove previous base mods while keeping user-added non-base mods
+        var kept = [];
+        for (var j = 0; j < state.packMods.length; j++) {
+          if (!state.packMods[j].isBase) {
+            kept.push(state.packMods[j]);
+          }
+        }
+        state.packMods = kept;
+
+        state.game = pack.game;
+        if (pack.game === "minecraft") {
+          state.mcVersion = pack.version;
+          state.mcLoader = pack.loader;
+        } else {
+          state.vsVersion = pack.version;
+        }
+        state.basePackId = pack.id;
+
+        syncGameControls();
+        for (var k = 0; k < pack.mods.length; k++) {
+          var m = findLocalModById(pack.mods[k]);
+          if (m) {
+            addModToPack(m, true);
+          }
+        }
+        renderBasePackUI();
+        renderPack();
+        runSearchNow();
+      }
+
+      function clearBasePack(keepSelection) {
+        var kept = [];
+        for (var i = 0; i < state.packMods.length; i++) {
+          if (!state.packMods[i].isBase) {
+            kept.push(state.packMods[i]);
+          }
+        }
+        state.packMods = kept;
+        state.basePackId = null;
+        if (!keepSelection) {
+          $("basePackSelect").value = "";
+        }
+        renderBasePackUI();
+        renderPack();
+      }
+
+      function scanForMoreModpacks() {
+        var addedLocal = 0;
+        var i, j, exists;
+        if (!state.extraScanned) {
+          for (i = 0; i < EXTRA_PACKS.length; i++) {
+            exists = false;
+            for (j = 0; j < BASE_PACKS.length; j++) {
+              if (BASE_PACKS[j].id === EXTRA_PACKS[i].id) {
+                exists = true;
+                break;
+              }
+            }
+            if (!exists) {
+              BASE_PACKS.push(EXTRA_PACKS[i]);
+              addedLocal++;
+            }
+          }
+          state.extraScanned = true;
+        }
+
+        renderBasePackUI();
+        $("packStatus").textContent = "Local scan added " + addedLocal + " pack(s). Checking Modrinth for extra modpacks...";
+
+        if (state.game !== "minecraft" || !$("onlineToggle").checked) {
+          $("packStatus").textContent = "Local scan complete (" + addedLocal + " added). Modrinth pack scan is for Minecraft when online search is enabled.";
+          return;
+        }
+
+        var url = "https://api.modrinth.com/v2/search?query=fabric&facets=" + encodeURIComponent('[["project_type:modpack"]]') + "&limit=5";
+        xhrGet(url, function (err, data, statusCode) {
+          if (err || !data || !data.hits) {
+            $("packStatus").textContent = "Local scan added " + addedLocal + " pack(s). Online pack scan failed (" + (err || ("HTTP " + statusCode)) + ").";
+            return;
+          }
+          var addedOnline = 0;
+          for (var h = 0; h < data.hits.length; h++) {
+            var hit = data.hits[h];
+            var pid = "mrpack-" + (hit.slug || hit.project_id);
+            var already = false;
+            for (var b = 0; b < BASE_PACKS.length; b++) {
+              if (BASE_PACKS[b].id === pid) {
+                already = true;
+                break;
+              }
+            }
+            if (!already) {
+              BASE_PACKS.push({
+                id: pid,
+                name: (hit.title || hit.slug) + " [Modrinth Pack]",
+                game: "minecraft",
+                version: state.mcVersion,
+                loader: state.mcLoader,
+                mods: []
+              });
+              addedOnline++;
+            }
+          }
+          renderBasePackUI();
+          $("packStatus").textContent = "Scan complete: +" + addedLocal + " local pack(s), +" + addedOnline + " Modrinth pack entry/entries added.";
+        });
+      }
+
+      function xhrGet(url, callback) {
+        var req;
+        if (window.XMLHttpRequest) {
+          req = new XMLHttpRequest();
+        } else if (window.ActiveXObject) {
+          try {
+            req = new ActiveXObject("Msxml2.XMLHTTP");
+          } catch (e1) {
+            req = new ActiveXObject("Microsoft.XMLHTTP");
+          }
+        }
+        if (!req) {
+          callback("XMLHttpRequest unavailable", null, 0);
+          return;
+        }
+
+        $("diagLine").textContent = "Last request: GET " + url;
+        req.open("GET", url, true);
+        req.timeout = 8000;
+
+        req.onreadystatechange = function () {
+          if (req.readyState === 4) {
+            if (req.status >= 200 && req.status < 300) {
+              try {
+                var parsed = JSON.parse(req.responseText);
+                callback(null, parsed, req.status);
+              } catch (parseErr) {
+                callback("Invalid JSON response", null, req.status);
+              }
+            } else {
+              callback(req.statusText || "Network error", null, req.status);
+            }
+          }
+        };
+
+        req.ontimeout = function () {
+          callback("Request timed out", null, 0);
+        };
+
+        req.onerror = function () {
+          callback("Blocked or unreachable (network/CORS/environment)", null, req.status || 0);
+        };
+
+        try {
+          req.send(null);
+        } catch (sendErr) {
+          callback("Send failed: " + sendErr.message, null, 0);
+        }
+      }
+
+      function matchesTargetFilter(mod) {
+        if (!$("filterTargetToggle").checked) return true;
+        var ver = getTargetVersion();
+        var loader = getTargetLoader();
+        var verOk = !mod.versions || mod.versions.length === 0 || mod.versions.indexOf(ver) !== -1;
+        var loaderOk = !mod.loaders || mod.loaders.length === 0 || mod.loaders.indexOf(loader) !== -1;
+        return verOk && loaderOk;
+      }
+
+      function computeLocalAndSimilar(query) {
+        var q = String(query || "").trim().toLowerCase();
+        var localMatches = [];
+        var candidates = [];
+        var i;
+
+        for (i = 0; i < LOCAL_MODS.length; i++) {
+          var m = LOCAL_MODS[i];
+          if (m.game !== state.game) continue;
+          candidates.push(m);
+
+          var hit = !q ||
+            m.name.toLowerCase().indexOf(q) !== -1 ||
+            m.id.toLowerCase().indexOf(q) !== -1 ||
+            norm(m.name).indexOf(norm(q)) !== -1;
+
+          if (hit && matchesTargetFilter(m)) {
+            localMatches.push(m);
+          }
+        }
+
+        for (i = 0; i < state.onlineResults.length; i++) {
+          candidates.push(state.onlineResults[i]);
+        }
+
+        var scored = [];
+        if (q.length > 0) {
+          for (i = 0; i < candidates.length; i++) {
+            var c = candidates[i];
+            var score = similarityScore(q, c);
+            if (score >= 0.35) {
+              scored.push({ mod: c, score: score });
+            }
+          }
+          scored.sort(function (a, b) {
+            return b.score - a.score;
+          });
+        }
+
+        var simList = [];
+        var seenIds = {};
+        for (i = 0; i < scored.length && simList.length < 10; i++) {
+          var item = scored[i];
+          if (!seenIds[item.mod.id]) {
+            seenIds[item.mod.id] = true;
+            simList.push({
+              id: item.mod.id,
+              name: item.mod.name,
+              game: item.mod.game,
+              versions: item.mod.versions,
+              loaders: item.mod.loaders,
+              deps: item.mod.deps,
+              pct: Math.round(item.score * 100)
+            });
+          }
+        }
+
+        state.localResults = localMatches;
+        state.similarResults = simList;
+        renderSearchLists();
+      }
+
+      function runSearchNow() {
+        var q = String($("searchInput").value || "").trim();
+        var useOnline = $("onlineToggle").checked && state.game === "minecraft";
+        var useLocal = $("localFallbackToggle").checked || !useOnline;
+
+        if (!useLocal) {
+          state.localResults = [];
+        }
+
+        if (!useOnline) {
+          state.onlineResults = [];
+          computeLocalAndSimilar(q);
+          $("searchStatus").textContent = "Showing local/offline catalog for " + state.game + (q ? (' ("' + q + '")') : "") + ".";
+          return;
+        }
+
+        $("searchStatus").textContent = "Querying Modrinth API...";
+        var facets = [];
+        facets.push(["project_type:mod"]);
+        if ($("filterTargetToggle").checked) {
+          facets.push(["versions:" + state.mcVersion]);
+          facets.push(["categories:" + state.mcLoader]);
+        }
+
+        var url = "https://api.modrinth.com/v2/search?query=" + encodeURIComponent(q || "fabric") + "&facets=" + encodeURIComponent(JSON.stringify(facets)) + "&limit=12";
+
+        xhrGet(url, function (err, data, statusCode) {
+          if (err || !data || !data.hits) {
+            state.onlineResults = [];
+            computeLocalAndSimilar(q);
+            $("searchStatus").textContent = "Online search failed (" + (err || ("HTTP " + statusCode)) + "). Showing local matches if enabled.";
+            return;
+          }
+
+          var mapped = [];
+          for (var i = 0; i < data.hits.length; i++) {
+            var hit = data.hits[i];
+            var modObj = {
+              id: hit.slug || hit.project_id,
+              name: hit.title || hit.slug || "Unknown Mod",
+              game: "minecraft",
+              versions: hit.versions || [],
+              loaders: hit.categories || [],
+              deps: []
+            };
+            if (matchesTargetFilter(modObj)) {
+              mapped.push(modObj);
+            }
+          }
+
+          state.onlineResults = mapped;
+          computeLocalAndSimilar(q);
+          $("searchStatus").textContent = "Modrinth returned " + mapped.length + " result(s)" + (q ? (' for "' + q + '"') : "") + ".";
+        });
+      }
+
+      function renderModRow(mod, container, extraBadge) {
+        var box = document.createElement("div");
+        box.className = "item-box";
+
+        var head = document.createElement("div");
+        head.className = "item-head";
+
+        var title = document.createElement("strong");
+        title.textContent = mod.name + (extraBadge ? (" " + extraBadge) : "");
+        head.appendChild(title);
+
+        var addBtn = document.createElement("button");
+        addBtn.type = "button";
+        addBtn.textContent = findPackModIndex(mod.id) !== -1 ? "In Pack" : "+ Add";
+        (function (currentMod) {
+          addBtn.onclick = function () {
+            addModToPack(currentMod, false);
+            renderSearchLists();
+          };
+        })(mod);
+        head.appendChild(addBtn);
+
+        var meta = document.createElement("div");
+        meta.className = "muted";
+        var vText = (mod.versions && mod.versions.length) ? mod.versions.slice(0, 5).join(", ") : "any/unknown";
+        var lText = (mod.loaders && mod.loaders.length) ? mod.loaders.slice(0, 4).join(", ") : "any/unknown";
+        meta.textContent = "ID: " + mod.id + " | Ver: " + vText + " | Loader: " + lText;
+
+        box.appendChild(head);
+        box.appendChild(meta);
+        container.appendChild(box);
+      }
+
+      function renderSearchLists() {
+        var searchBox = $("searchResults");
+        var simBox = $("similarResults");
+        searchBox.innerHTML = "";
+        simBox.innerHTML = "";
+
+        var combined = [];
+        var seen = {};
+        var i;
+
+        if ($("localFallbackToggle").checked || state.game !== "minecraft" || !$("onlineToggle").checked) {
+          for (i = 0; i < state.localResults.length; i++) {
+            var lm = state.localResults[i];
+            if (!seen[lm.id]) {
+              seen[lm.id] = true;
+              combined.push({ mod: lm, tag: "[Local]" });
+            }
+          }
+        }
+
+        for (i = 0; i < state.onlineResults.length; i++) {
+          var om = state.onlineResults[i];
+          if (!seen[om.id]) {
+            seen[om.id] = true;
+            combined.push({ mod: om, tag: "[Modrinth]" });
+          }
+        }
+
+        if (combined.length === 0) {
+          searchBox.innerHTML = '<div class="muted">No direct matches found. Check Similar Spelling Matches below.</div>';
+        } else {
+          for (i = 0; i < combined.length; i++) {
+            renderModRow(combined[i].mod, searchBox, combined[i].tag);
+          }
+        }
+
+        if (state.similarResults.length === 0) {
+          simBox.innerHTML = '<div class="muted">Type a mod name above to see fuzzy/similar spelling suggestions.</div>';
+        } else {
+          for (i = 0; i < state.similarResults.length; i++) {
+            var s = state.similarResults[i];
+            renderModRow(s, simBox, "(" + s.pct + "% match)");
+          }
+        }
+      }
+
+      function checkModIssues(mod) {
+        var issues = [];
+        var targetVer = getTargetVersion();
+        var targetLoader = getTargetLoader();
+
+        if (mod.game && mod.game !== state.game) {
+          issues.push("Game mismatch (" + mod.game + " vs " + state.game + ")");
+        }
+        if (mod.versions && mod.versions.length > 0 && mod.versions.indexOf(targetVer) === -1) {
+          issues.push("Version mismatch (supports " + mod.versions.slice(0, 4).join(", ") + "; target is " + targetVer + ")");
+        }
+        if (mod.loaders && mod.loaders.length > 0 && mod.loaders.indexOf(targetLoader) === -1) {
+          issues.push("Loader mismatch (supports " + mod.loaders.slice(0, 4).join(", ") + "; target is " + targetLoader + ")");
+        }
+
+        var missingDeps = [];
+        if (mod.deps && mod.deps.length > 0) {
+          for (var i = 0; i < mod.deps.length; i++) {
+            if (findPackModIndex(mod.deps[i]) === -1) {
+              missingDeps.push(mod.deps[i]);
+              issues.push("Missing dependency: " + mod.deps[i]);
+            }
+          }
+        }
+
+        return { issues: issues, missingDeps: missingDeps };
+      }
+
+      function renderPack() {
+        var listEl = $("packList");
+        var summaryEl = $("summaryBar");
+        listEl.innerHTML = "";
+
+        var totalIssues = 0;
+        var i, j;
+
+        for (i = 0; i < state.packMods.length; i++) {
+          var mod = state.packMods[i];
+          var res = checkModIssues(mod);
+          totalIssues += res.issues.length;
+
+          var box = document.createElement("div");
+          box.className = "item-box";
+
+          var head = document.createElement("div");
+          head.className = "item-head";
+
+          var left = document.createElement("div");
+          var strong = document.createElement("strong");
+          strong.textContent = mod.name + " ";
+          left.appendChild(strong);
+
+          var statusBadge = document.createElement("span");
+          if (res.issues.length === 0) {
+            statusBadge.className = "badge b-ok";
+            statusBadge.textContent = "OK";
+          } else {
+            statusBadge.className = "badge b-err";
+            statusBadge.textContent = res.issues.length + " Issue(s)";
+          }
+          left.appendChild(statusBadge);
+
+          if (mod.isBase) {
+            var baseTag = document.createElement("span");
+            baseTag.className = "badge b-base";
+            baseTag.style.marginLeft = "4px";
+            baseTag.textContent = "Base";
+            left.appendChild(baseTag);
+          }
+
+          var rmBtn = document.createElement("button");
+          rmBtn.type = "button";
+          rmBtn.textContent = "Remove";
+          (function (modId) {
+            rmBtn.onclick = function () {
+              removeModFromPack(modId);
+            };
+          })(mod.id);
+
+          head.appendChild(left);
+          head.appendChild(rmBtn);
+          box.appendChild(head);
+
+          for (j = 0; j < res.issues.length; j++) {
+            var errDiv = document.createElement("div");
+            errDiv.className = "err-line";
+            errDiv.textContent = "- " + res.issues[j];
+            box.appendChild(errDiv);
+          }
+
+          for (j = 0; j < res.missingDeps.length; j++) {
+            var depId = res.missingDeps[j];
+            var depCatalog = findLocalModById(depId);
+            if (depCatalog) {
+              var fixBtn = document.createElement("button");
+              fixBtn.type = "button";
+              fixBtn.style.marginTop = "5px";
+              fixBtn.textContent = "Quick-Add Dependency: " + depCatalog.name;
+              (function (depObj) {
+                fixBtn.onclick = function () {
+                  addModToPack(depObj, false);
+                };
+              })(depCatalog);
+              box.appendChild(fixBtn);
+            }
+          }
+
+          listEl.appendChild(box);
+        }
+
+        if (state.packMods.length === 0) {
+          listEl.innerHTML = '<div class="muted">No mods in active pack yet. Load a base pack or add mods on the left.</div>';
+        }
+
+        summaryEl.textContent = state.packMods.length + " mod(s) | Target: " + state.game + " " + getTargetVersion() + " (" + getTargetLoader() + ") | Issues: " + totalIssues;
+      }
+
+      function syncGameControls() {
+        $("gameSelect").value = state.game;
+        $("mcVersion").value = state.mcVersion;
+        $("mcLoader").value = state.mcLoader;
+        $("vsVersion").value = state.vsVersion;
+
+        if (state.game === "minecraft") {
+          $("mcControls").style.display = "inline";
+          $("vsControls").style.display = "none";
+        } else {
+          $("mcControls").style.display = "none";
+          $("vsControls").style.display = "inline";
+        }
+      }
+
+      function showExportText(text) {
+        $("exportBoxWrap").style.display = "block";
+        $("exportArea").value = text;
+        try {
+          $("exportArea").select();
+          document.execCommand("copy");
+        } catch (e) {
+          // Manual copy fallback remains visible in textarea
+        }
+      }
+
+      function bindEvents() {
+        $("gameSelect").onchange = function () {
+          state.game = $("gameSelect").value;
+          state.basePackId = null;
+          syncGameControls();
+          renderBasePackUI();
+          renderPack();
+          runSearchNow();
+        };
+
+        $("mcVersion").onchange = function () {
+          state.mcVersion = $("mcVersion").value;
+          renderPack();
+          if ($("filterTargetToggle").checked) runSearchNow();
+        };
+
+        $("mcLoader").onchange = function () {
+          state.mcLoader = $("mcLoader").value;
+          renderPack();
+          if ($("filterTargetToggle").checked) runSearchNow();
+        };
+
+        $("vsVersion").onchange = function () {
+          state.vsVersion = $("vsVersion").value;
+          renderPack();
+          if ($("filterTargetToggle").checked) runSearchNow();
+        };
+
+        $("applyBaseBtn").onclick = applySelectedBasePack;
+        $("clearBaseBtn").onclick = function () {
+          clearBasePack(true);
+        };
+        $("scanPacksBtn").onclick = scanForMoreModpacks;
+
+        $("searchInput").onkeyup = function () {
+          if (state.debounceTimer) {
+            clearTimeout(state.debounceTimer);
+          }
+          state.debounceTimer = setTimeout(function () {
+            runSearchNow();
+          }, 250);
+        };
+
+        $("searchBtn").onclick = runSearchNow;
+
+        $("clearSearchBtn").onclick = function () {
+          $("searchInput").value = "";
+          state.onlineResults = [];
+          computeLocalAndSimilar("");
+          $("searchStatus").textContent = "Search cleared.";
+        };
+
+        $("onlineToggle").onchange = runSearchNow;
+        $("localFallbackToggle").onchange = function () {
+          computeLocalAndSimilar($("searchInput").value);
+        };
+        $("filterTargetToggle").onchange = function () {
+          renderPack();
+          runSearchNow();
+        };
+
+        $("addCustomBtn").onclick = function () {
+          var rawId = String($("customId").value || "").trim().toLowerCase();
+          var rawName = String($("customName").value || "").trim();
+          var id = rawId || rawName.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+          var name = rawName || id;
+          if (!id) return;
+
+          var vers = String($("customVer").value || "").split(",");
+          var cleanVers = [];
+          var i;
+          for (i = 0; i < vers.length; i++) {
+            var tv = vers[i].replace(/^\s+|\s+$/g, "");
+            if (tv) cleanVers.push(tv);
+          }
+
+          var loaders = String($("customLoaders").value || "").split(",");
+          var cleanLoaders = [];
+          for (i = 0; i < loaders.length; i++) {
+            var tl = loaders[i].replace(/^\s+|\s+$/g, "").toLowerCase();
+            if (tl) cleanLoaders.push(tl);
+          }
+
+          var deps = String($("customDeps").value || "").split(",");
+          var cleanDeps = [];
+          for (i = 0; i < deps.length; i++) {
+            var td = deps[i].replace(/^\s+|\s+$/g, "").toLowerCase();
+            if (td) cleanDeps.push(td);
+          }
+
+          addModToPack({
+            id: id,
+            name: name,
+            game: state.game,
+            versions: cleanVers,
+            loaders: cleanLoaders,
+            deps: cleanDeps
+          }, false);
+
+          $("customId").value = "";
+          $("customName").value = "";
+          $("customVer").value = "";
+          $("customLoaders").value = "";
+          $("customDeps").value = "";
+        };
+
+        $("copyListBtn").onclick = function () {
+          var lines = [
+            "Game: " + state.game,
+            "Target Version: " + getTargetVersion(),
+            "Target Loader: " + getTargetLoader(),
+            "Base Modpack: " + (state.basePackId || "None"),
+            "Mods:"
+          ];
+          for (var i = 0; i < state.packMods.length; i++) {
+            lines.push("- " + state.packMods[i].name + " (" + state.packMods[i].id + ")");
+          }
+          showExportText(lines.join("\n"));
+        };
+
+        $("exportJsonBtn").onclick = function () {
+          var payload = {
+            game: state.game,
+            targetVersion: getTargetVersion(),
+            targetLoader: getTargetLoader(),
+            baseModpackId: state.basePackId,
+            mods: state.packMods
+          };
+          showExportText(JSON.stringify(payload, null, 2));
+        };
+
+        $("clearAllBtn").onclick = function () {
+          state.packMods = [];
+          state.basePackId = null;
+          $("basePackSelect").value = "";
+          renderBasePackUI();
+          renderPack();
+        };
+      }
+
+      syncGameControls();
+      bindEvents();
+      renderBasePackUI();
+      computeLocalAndSimilar("");
+      renderPack();
+    })();
+  </script>
+</body>
+</html>
