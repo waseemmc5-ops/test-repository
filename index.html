@@ -251,7 +251,7 @@
         <h2>1. Mod Search &amp; Similar Spellings</h2>
 
         <div class="row">
-          <input type="text" id="searchInput" placeholder="Search mods (e.g. minihud, sodium, jei)..." style="-webkit-flex: 1 1 180px; flex: 1 1 180px;" />
+          <input type="text" id="searchInput" placeholder="Search mods (e.g. minihud, mniihud, soduim)..." style="-webkit-flex: 1 1 180px; flex: 1 1 180px;" />
           <button type="button" id="searchBtn" class="primary">Search</button>
           <button type="button" id="clearSearchBtn">Clear</button>
         </div>
@@ -277,8 +277,8 @@
         <h3>Matching Mods</h3>
         <div id="searchResults" class="list-scroll"></div>
 
-        <h3>Similar Spelling Matches (Case-Insensitive)</h3>
-        <div class="muted" style="margin-bottom: 6px;">Helps find mods with unusual spellings, hyphens, or partial names.</div>
+        <h3>Similar Spelling Matches (Scrambled &amp; Fuzzy)</h3>
+        <div class="muted" style="margin-bottom: 6px;">Catches rearranged letters (e.g. "mniihud", "soduim"), hyphens, and partial names.</div>
         <div id="similarResults" class="list-scroll" style="max-height: 220px;"></div>
 
         <h3>Add Custom Mod Manually</h3>
@@ -373,14 +373,6 @@
           deps: []
         },
         {
-          id: "carry-on",
-          name: "Carry On",
-          game: "vintage-story-placeholder",
-          versions: [],
-          loaders: [],
-          deps: []
-        },
-        {
           id: "carryon-vs",
           name: "Carry On",
           game: "vintagestory",
@@ -405,15 +397,6 @@
           deps: []
         }
       ];
-
-      // Remove placeholder entry cleanly
-      var cleanLocalMods = [];
-      for (var i = 0; i < LOCAL_MODS.length; i++) {
-        if (LOCAL_MODS[i].game === "minecraft" || LOCAL_MODS[i].game === "vintagestory") {
-          cleanLocalMods.push(LOCAL_MODS[i]);
-        }
-      }
-      LOCAL_MODS = cleanLocalMods;
 
       var BASE_PACKS = [
         {
@@ -467,7 +450,7 @@
         mcLoader: "fabric",
         vsVersion: "1.20.0",
         basePackId: null,
-        packMods: [], // { id, name, game, versions, loaders, deps, isBase }
+        packMods: [],
         onlineResults: [],
         localResults: [],
         similarResults: [],
@@ -500,6 +483,40 @@
           }
         }
         return out;
+      }
+
+      function sortLetters(str) {
+        var cleaned = norm(str);
+        var chars = [];
+        for (var i = 0; i < cleaned.length; i++) {
+          chars.push(cleaned.charAt(i));
+        }
+        chars.sort();
+        return chars.join("");
+      }
+
+      function charOverlapScore(query, target) {
+        var qSorted = sortLetters(query);
+        var tSorted = sortLetters(target);
+        if (!qSorted || !tSorted) return 0;
+
+        var i = 0;
+        var j = 0;
+        var matches = 0;
+
+        while (i < qSorted.length && j < tSorted.length) {
+          if (qSorted.charAt(i) === tSorted.charAt(j)) {
+            matches++;
+            i++;
+            j++;
+          } else if (qSorted.charAt(i) < tSorted.charAt(j)) {
+            i++;
+          } else {
+            j++;
+          }
+        }
+
+        return matches / qSorted.length;
       }
 
       function levenshtein(a, b) {
@@ -576,6 +593,25 @@
           best = tokRatio * 0.85;
         }
         return best;
+      }
+
+      function broadTypingScore(query, mod) {
+        var q = String(query || "").trim().toLowerCase();
+        if (!q) return 0;
+
+        var baseScore = similarityScore(q, mod);
+        var nameOverlap = charOverlapScore(q, mod.name);
+        var idOverlap = charOverlapScore(q, mod.id);
+        var bestOverlap = nameOverlap > idOverlap ? nameOverlap : idOverlap;
+
+        // Reward rearranged letters even when order is scrambled
+        var scrambledScore = bestOverlap * 0.82;
+        var qSorted = sortLetters(q);
+        if (qSorted && (qSorted === sortLetters(mod.name) || qSorted === sortLetters(mod.id))) {
+          scrambledScore = 0.92;
+        }
+
+        return baseScore > scrambledScore ? baseScore : scrambledScore;
       }
 
       function findLocalModById(id) {
@@ -696,7 +732,6 @@
         }
         if (!pack) return;
 
-        // Remove previous base mods while keeping user-added non-base mods
         var kept = [];
         for (var j = 0; j < state.packMods.length; j++) {
           if (!state.packMods[j].isBase) {
@@ -889,11 +924,12 @@
         }
 
         var scored = [];
+        var minThreshold = q.length >= 3 ? 0.28 : 0.35;
         if (q.length > 0) {
           for (i = 0; i < candidates.length; i++) {
             var c = candidates[i];
-            var score = similarityScore(q, c);
-            if (score >= 0.35) {
+            var score = broadTypingScore(q, c);
+            if (score >= minThreshold) {
               scored.push({ mod: c, score: score });
             }
           }
@@ -1051,7 +1087,7 @@
         }
 
         if (state.similarResults.length === 0) {
-          simBox.innerHTML = '<div class="muted">Type a mod name above to see fuzzy/similar spelling suggestions.</div>';
+          simBox.innerHTML = '<div class="muted">Type a mod name above to see fuzzy/scrambled spelling suggestions.</div>';
         } else {
           for (i = 0; i < state.similarResults.length; i++) {
             var s = state.similarResults[i];
